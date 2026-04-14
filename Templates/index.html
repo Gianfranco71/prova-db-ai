@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Store Query</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0f1117;
+      --surface: #1a1d27;
+      --border:  #2a2f42;
+      --accent:  #4ade80;
+      --accent2: #38bdf8;
+      --text:    #e2e8f0;
+      --muted:   #64748b;
+      --error:   #f87171;
+      --mono:    'IBM Plex Mono', monospace;
+      --sans:    'IBM Plex Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    header {
+      display: flex; align-items: baseline; gap: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.2rem; margin-bottom: 2rem;
+    }
+    header h1 {
+      font-family: var(--mono); font-size: 1.35rem;
+      font-weight: 600; color: var(--accent);
+    }
+    header span { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); }
+
+    .query-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.4rem 1.6rem;
+      margin-bottom: 1.5rem;
+    }
+    .query-card label {
+      display: block; font-size: 0.72rem; font-weight: 600;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 0.6rem;
+    }
+    .input-row { display: flex; gap: 0.6rem; }
+
+    input[type="text"] {
+      flex: 1; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 6px;
+      color: var(--text); font-family: var(--mono);
+      font-size: 0.9rem; padding: 0.6rem 0.9rem;
+      outline: none; transition: border-color 0.15s;
+    }
+    input[type="text"]:focus { border-color: var(--accent2); }
+
+    button#ask-btn {
+      background: var(--accent); border: none; border-radius: 6px;
+      color: #0f1117; cursor: pointer;
+      font-family: var(--mono); font-weight: 600; font-size: 0.85rem;
+      padding: 0 1.2rem; transition: opacity 0.15s; white-space: nowrap;
+    }
+    button#ask-btn:hover   { opacity: 0.85; }
+    button#ask-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .examples { margin-top: 1rem; }
+    .examples p {
+      font-size: 0.7rem; color: var(--muted);
+      letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 0.5rem;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .chip {
+      background: transparent; border: 1px solid var(--border);
+      border-radius: 20px; color: var(--muted); cursor: pointer;
+      font-family: var(--mono); font-size: 0.72rem;
+      padding: 0.25rem 0.7rem; transition: border-color 0.15s, color 0.15s;
+    }
+    .chip:hover { border-color: var(--accent2); color: var(--accent2); }
+
+    /* ── Jinja2 renders results server-side into this section ── */
+    .sql-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; margin-bottom: 1.2rem; padding: 0.8rem 1rem;
+    }
+    .sql-box .label {
+      font-size: 0.65rem; color: var(--accent2);
+      letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.35rem;
+    }
+    .sql-box code { font-family: var(--mono); font-size: 0.8rem; color: #a5f3fc; }
+
+    .error-msg {
+      background: #1f0f0f; border: 1px solid var(--error);
+      border-radius: 8px; color: var(--error);
+      font-family: var(--mono); font-size: 0.82rem;
+      padding: 0.8rem 1rem; margin-bottom: 1rem;
+    }
+
+    .results-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    thead { background: #131620; border-bottom: 1px solid var(--border); }
+    th {
+      text-align: left; font-family: var(--mono); font-weight: 600;
+      font-size: 0.7rem; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--accent2); padding: 0.65rem 1rem;
+    }
+    td { padding: 0.55rem 1rem; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,0.025); }
+    .row-count {
+      font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+      text-align: right; padding: 0.5rem 1rem; border-top: 1px solid var(--border);
+    }
+
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin 0.6s linear infinite;
+      margin-right: 0.5rem; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>▸ store.query</h1>
+    <span>ask questions about your data in plain English</span>
+  </header>
+
+  <!-- ── Query form ── -->
+  <div class="query-card">
+    <label>Your question</label>
+    <div class="input-row">
+      <!--
+        Jinja2 trick: if the user already submitted a question,
+        pre-fill the input so they can see/edit it.
+      -->
+      <input type="text" id="question" name="question"
+             value="{{ question or '' }}"
+             placeholder="e.g. show all customers"
+             autocomplete="off"/>
+      <button id="ask-btn" onclick="submitQuestion()">Ask</button>
+    </div>
+
+    <div class="examples">
+      <p>Try one of these</p>
+      <div class="chips">
+        <!--
+          Jinja2 loop: the server passes `examples` as a list of strings.
+          Each one becomes a clickable chip.
+        -->
+        {% for ex in examples %}
+          <button class="chip" onclick="fillAndSubmit('{{ ex }}')">{{ ex }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Error (only shown when `error` is set) ── -->
+  {% if error %}
+    <div class="error-msg">{{ error }}</div>
+  {% endif %}
+
+  <!-- ── SQL box (only shown after a successful query) ── -->
+  {% if sql %}
+    <div class="sql-box">
+      <div class="label">Generated SQL</div>
+      <code>{{ sql }}</code>
+    </div>
+  {% endif %}
+
+  <!-- ── Results table (only shown when rows exist) ── -->
+  {% if rows %}
+    <div class="results-wrap">
+      <table>
+        <thead>
+          <tr>
+            {% for col in columns %}
+              <th>{{ col }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              {% for col in columns %}
+                <td>{{ row[col] }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="row-count">{{ rows | length }} row{{ 's' if rows | length != 1 else '' }}</div>
+    </div>
+  {% endif %}
+
+</div>
+
+<script>
+  function submitQuestion() {
+    const q = document.getElementById('question').value.trim();
+    if (!q) return;
+    // POST the form data to the same page
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '/';
+    const input = document.createElement('input');
+    input.name = 'question';
+    input.value = q;
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  function fillAndSubmit(text) {
+    document.getElementById('question').value = text;
+    submitQuestion();
+  }
+
+  // Enter key support
+  document.getElementById('question').addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitQuestion();
+  });
+</script>
+</body>
+</html>
